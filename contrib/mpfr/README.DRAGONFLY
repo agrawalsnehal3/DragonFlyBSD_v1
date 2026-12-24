@@ -1,0 +1,18 @@
+GNU MPFR
+========
+
+Original Source can be downloaded from:
+https://www.mpfr.org/
+
+file = mpfr-4.2.2.tar.xz
+date = 2025-03-20
+size = 1505596
+sha1 = a63a264b273a652e27518443640e69567da498ce
+
+A list of files and directories removed is in README.DELETED
+
+Configured with:
+---------------
+--disable-shared
+--with-gmp-include=...
+--with-gmp-lib=...

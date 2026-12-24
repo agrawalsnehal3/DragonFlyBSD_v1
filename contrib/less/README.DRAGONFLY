@@ -1,0 +1,25 @@
+LESS
+====
+
+Original source can be downloaded from:
+https://www.greenwoodsoftware.com/less/
+
+file   = less-710.tar.gz
+date   = 17 SEP 2026
+size   = 1017103
+sha256 = d1008fb78dcae1323ddab664bcb352a61f022b1b131bd8018548e021d975ec7a
+
+A list of deleted files is in README.DELETED.
+
+No local modifications.
+
+When upgrading, remember to update usr.bin/less/defines.h.
+
+To generate the 'defines.h':
+	$ ln -s libprivate_ncurses.so /usr/lib/priv/libncurses.so
+	$ ./configure CFLAGS="-I/usr/include/priv/ncurses" LDFLAGS="-L/usr/lib/priv -rpath /lib/priv" LIBS="-lprivate_ncurses"
+	$ rm /usr/lib/priv/libncurses.so
+
+This source is used in:
+	usr.bin/less
+	usr.bin/lessecho

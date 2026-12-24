@@ -1,0 +1,14 @@
+# DragonFly maintains two sets of compilers.
+# In order to keep man page generation simple when the primary compiler
+# changes, this makefile will direct the makefile that included it to
+# hardlink a generic man pages for the selected primary compiler.
+# The same approach is used for the two sets of binutils
+
+CC_PRIMARY=	gcc120
+CC_BACKUP=	gcc80
+
+.if !defined(GCCSHORTVER) || ${GCCSHORTVER} == ""
+.error GCCSHORTVER undefined or empty
+.elif "gcc${GCCSHORTVER}" == ${CC_PRIMARY}
+IS_PRIMARY=	1
+.endif

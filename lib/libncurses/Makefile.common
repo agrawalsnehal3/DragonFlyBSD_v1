@@ -1,0 +1,92 @@
+.include <bsd.dragonfly.mk>
+
+.if empty(NCURSESDIR)
+NCURSESDIR=	${DF.SRCTOP}/contrib/ncurses
+.endif
+.if empty(LIBNCURSESDIR)
+LIBNCURSESDIR=	${DF.SRCTOP}/lib/libncurses
+.endif
+TERMINFO_CAPS=  ${NCURSESDIR}/include/Caps
+
+ncurses_def.h:	${NCURSESDIR}/include/ncurses_defs \
+		${NCURSESDIR}/include/MKncurses_def.sh
+	AWK=awk sh ${NCURSESDIR}/include/MKncurses_def.sh \
+	    ${NCURSESDIR}/include/ncurses_defs > ${.TARGET}
+
+parametrized.h: ${TERMINFO_CAPS} ${NCURSESDIR}/include/MKparametrized.sh
+	AWK=awk sh ${NCURSESDIR}/include/MKparametrized.sh \
+	    ${TERMINFO_CAPS} > ${.TARGET}
+
+term.h:		${TERMINFO_CAPS} \
+		${LIBNCURSESDIR}/include/MKterm.h.awk \
+		${LIBNCURSESDIR}/include/ncurses_cfg.h \
+		${NCURSESDIR}/include/edit_cfg.sh
+	awk -f ${LIBNCURSESDIR}/include/MKterm.h.awk \
+	    ${TERMINFO_CAPS} > ${.TARGET}.new
+	sh ${NCURSESDIR}/include/edit_cfg.sh \
+	    ${LIBNCURSESDIR}/include/ncurses_cfg.h ${.TARGET}.new
+	mv -f ${.TARGET}.new ${.TARGET}
+
+curses.h:	${TERMINFO_CAPS} \
+		${LIBNCURSESDIR}/include/curses.head \
+		${NCURSESDIR}/include/curses.tail \
+		${NCURSESDIR}/include/MKkey_defs.sh
+	cat ${LIBNCURSESDIR}/include/curses.head | \
+	    sed -e 's|SET_NEED_WCHAR_H|${SW_WIDEC}|' \
+		-e 's|SET_NCURSES_CH_T|${SW_TYPE}|' > ${.TARGET}.new
+	AWK=awk sh ${NCURSESDIR}/include/MKkey_defs.sh \
+	    ${TERMINFO_CAPS} >> ${.TARGET}.new
+.if defined(ENABLE_WIDEC)
+	cat ${NCURSESDIR}/include/curses.wide >> ${.TARGET}.new
+.endif
+	cat ${NCURSESDIR}/include/curses.tail >> ${.TARGET}.new
+	mv -f ${.TARGET}.new ${.TARGET}
+
+# Derived from vendor's progs/Makefile.in
+transform.h:
+	@echo '#ifndef __TRANSFORM_H'				>  ${.TARGET}
+	@echo '#define __TRANSFORM_H 1'				>> ${.TARGET}
+	@echo '#include <progs.priv.h>'				>> ${.TARGET}
+	@echo 'extern bool same_program(const char *, const char *);' >> ${.TARGET}
+	@echo '#define PROG_CAPTOINFO "captoinfo"'		>> ${.TARGET}
+	@echo '#define PROG_INFOTOCAP "infotocap"'		>> ${.TARGET}
+	@echo '#define PROG_CLEAR     "clear"'			>> ${.TARGET}
+	@echo '#define PROG_RESET     "reset"'			>> ${.TARGET}
+	@echo '#define PROG_INIT      "init"'			>> ${.TARGET}
+	@echo '#endif /* __TRANSFORM_H */'			>> ${.TARGET}
+
+termsort.c: ${TERMINFO_CAPS}
+	sh ${NCURSESDIR}/progs/MKtermsort.sh awk ${.ALLSRC} > ${.TARGET}
+
+# Rules for generating ncurses man pages from the vendor man(7) sources.
+#
+# The vendor configure script normally generates edit_man.sh and
+# man_alias.sed to rewrite placeholders and section references for the
+# host system.
+#
+# Derived from the configure-generated man_alias.sed
+#
+_NCURSES_MAN_VERSION!=	awk '{ print $$2 }' ${NCURSESDIR}/VERSION
+_NCURSES_MAN_PATCH!=	awk '{ print $$3 }' ${NCURSESDIR}/VERSION
+_NCURSES_MAN_MAJOR=	${_NCURSES_MAN_VERSION:R}
+_NCURSES_MAN_MINOR=	${_NCURSES_MAN_VERSION:E}
+NCURSES_MAN_EDIT=	sed -E \
+	-e 's,@DATADIR@,/usr/share,g' \
+	-e 's,@TERMINFO@,/usr/share/terminfo,g' \
+	-e 's,@TERMINFO_DIRS@,/usr/share/terminfo,g' \
+	-e 's,@NCURSES_MAJOR@,${_NCURSES_MAN_MAJOR},g' \
+	-e 's,@NCURSES_MINOR@,${_NCURSES_MAN_MINOR},g' \
+	-e 's,@NCURSES_PATCH@,${_NCURSES_MAN_PATCH},g' \
+	-e 's,@NCURSES_OSPEED@,short,g' \
+	-e 's,@CAPTOINFO@,captoinfo,g' \
+	-e 's,@CLEAR@,clear,g' \
+	-e 's,@INFOCMP@,infocmp,g' \
+	-e 's,@INFOTOCAP@,infotocap,g' \
+	-e 's,@RESET@,reset,g' \
+	-e 's,@TABS@,tabs,g' \
+	-e 's,@TIC@,tic,g' \
+	-e 's,@TOE@,toe,g' \
+	-e 's,@TPUT@,tput,g' \
+	-e 's,@TSET@,tset,g' \
+	-e 's/^\.TH ([a-z]+) 1M/.TH \1 1/' \
+	-e 's/\\fR\(1M\)/\\fR(1)/g'

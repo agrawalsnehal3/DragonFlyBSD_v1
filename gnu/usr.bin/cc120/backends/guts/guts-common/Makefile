@@ -1,0 +1,11 @@
+GCC_NO_LIBS=	yes
+.include "../../../Makefile.inc"
+.include "../../../Makefile.langs"
+
+LIB=		guts-common
+INTERNALLIB=	yes
+WARNS=		1
+
+SRCS=		${C_COMMON_OBJS:T:.o=.cc}
+
+.include <bsd.lib.mk>

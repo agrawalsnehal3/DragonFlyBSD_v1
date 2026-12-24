@@ -1,0 +1,14 @@
+# Testcase                              	type            Options                 Command line arguments
+usr.sbin/installer/libaura/dict1/dict1		userland	defaults
+usr.sbin/installer/libaura/dict2/dict2		userland	defaults
+usr.sbin/installer/libaura/dict3/dict3		userland	defaults
+usr.sbin/installer/libaura/fspred1/fspred1	userland	defaults
+usr.sbin/installer/libinstaller/storage1/storage1	userland	defaults
+usr.sbin/installer/flow/install_os/install_os	userland	timeout=600
+usr.sbin/installer/flow/utilities/utilities	userland	timeout=600
+usr.sbin/installer/flow/abort/abort		userland	timeout=600
+
+lib/libc/gen/test-wordexp			userland	defaults
+
+priv/test_acct					userland	defaults
+

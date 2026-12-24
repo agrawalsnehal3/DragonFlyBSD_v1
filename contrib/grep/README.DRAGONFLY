@@ -1,0 +1,70 @@
+GNU GREP
+========
+
+Original source can be downloaded from:
+http://ftp.gnu.org/gnu/grep
+
+file   = grep-3.12.tar.xz
+date   = 10 April 2025
+size   = 1918448
+sha256 = 2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9
+
+A list of files and directories removed is in README.DELETED
+
+Use "git diff vendor/GREP contrib/grep" to see local modifications.
+
+Configure with --disable-perl-regexp --disable-nls gl_cv_static_assert=no
+
+gl_cv_static_assert=no makes configure generate assert.h, which it
+otherwise only does when the compiler lacks the one-argument
+static_assert.  buildworld builds grep with the host's compiler in its
+bootstrap stage, and that is GCC 8 on DragonFly 6.4.
+
+When upgrading, remember to place re-generated header files
+gnu/usr.bin/grep/libgreputils/*.h on master branch, and also regenerate
+config.h and configmake.h in the same directory.
+
+
+Generated files to place in gnu/usr.bin/grep/libgreputils/
+==========================================================
+config.h
+configmake.h
+
+alloca.h
+assert.h
+ctype.h
+dirent.h
+error.h
+fcntl.h
+fnmatch.h
+getopt-cdefs.h
+getopt.h
+inttypes.h
+langinfo.h
+limits.h
+locale.h
+malloc/dynarray-skeleton.gl.h
+malloc/dynarray.gl.h
+obstack.h
+pthread.h
+sched.h
+signal.h
+sigsegv.h
+stddef.h
+stdint.h
+stdio.h
+stdckdint.h
+stdlib.h
+string.h
+sys/stat.h
+sys/types.h
+time.h
+uchar.h
+unicase.h
+unictype.h
+uninorm.h
+unistd.h
+unistr.h
+unitypes.h
+wchar.h
+wctype.h

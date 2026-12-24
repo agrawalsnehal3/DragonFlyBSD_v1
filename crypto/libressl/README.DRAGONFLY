@@ -1,0 +1,26 @@
+LIBRESSL
+========
+
+Original source can be downloaded from:
+https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/
+
+file   = libressl-4.4.1.tar.gz
+date   = 11 NOV 2026
+size   = 9443539
+sha256 = 290cdf1b53c086255dc302f118b98602a444e9ae6d11e9bfdd8c9b1b60aa3a22
+
+The file README.DELETED contains a list of deleted files and directories.
+
+Use "git diff vendor/LIBRESSL crypto/libressl" to see local modifications.
+
+These sources are used in:
+	lib/librecrypto
+	lib/libressl
+	usr.bin/openssl
+	usr.bin/nc
+
+Configured with:
+
+  --enable-nc ac_cv_header_dlfcn_h=no ac_cv_lib_dl_dlopen=no
+
+NOTE: The configure script misdetects HOST_ABI=elf and disables ASM versions.

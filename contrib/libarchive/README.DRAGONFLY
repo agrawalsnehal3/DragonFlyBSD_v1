@@ -1,0 +1,34 @@
+LIBARCHIVE 3.8.11
+=================
+
+Original source can be downloaded from:
+http://www.libarchive.org/
+
+file   = libarchive-3.8.11.tar.gz
+date   = 30 October 2026
+size   = 9341028
+sha256 = 900fe9fc7237c2b04f090f3c3648de8fe597525771f5035016537ce2d667d12b
+
+A list of deleted files is in README.DELETED.
+
+Use "git diff vendor/LIBARCHIVE contrib/libarchive" to see local
+modifications.
+
+This source is used in:
+	lib/libarchive
+	usr.bin/bsdcat
+	usr.bin/cpio
+	usr.bin/tar
+	usr.bin/unzip
+
+Configured with
+===============
+./configure --with-openssl --with-expat --with-zstd --with-zlib \
+            --with-bz2lib --with-lzma --with-iconv \
+            --without-xml2 --without-md --without-lz4 --without-lzo2
+
+
+Modify config.h (located at lib/libarchive/config.h)
+====================================================
+1) Undefine HAVE_EXPAT_H
+2) Define HAVE_BSDXML_H=1

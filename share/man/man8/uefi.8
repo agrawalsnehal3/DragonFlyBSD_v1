@@ -1,0 +1,205 @@
+.\" Copyright (c) 2014 The FreeBSD Foundation
+.\" All rights reserved.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE AUTHORS AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.\" $FreeBSD: head/share/man/man8/uefi.8 295522 2016-02-11 14:45:18Z emaste $
+.\"
+.Dd December 8, 2026
+.Dt UEFI 8
+.Os
+.Sh NAME
+.Nm UEFI
+.Nd Unified Extensible Firmware Interface bootstrapping procedures
+.Sh DESCRIPTION
+The
+.Nm
+Unified Extensible Firmware Interface provides boot- and run-time services
+to operating systems.
+.Nm
+is a replacement for the legacy BIOS on the i386 and amd64 CPU architectures,
+and is also used on arm64 and ia64.
+.Pp
+The
+.Nm
+boot process loads system bootstrap code located in an EFI System Partition
+(ESP).
+The ESP is a GPT or MBR partition with a specific identifier that contains an
+.Xr msdos 5
+FAT file system with a specified file hierarchy.
+.Bl -column -offset indent ".Sy Partition Scheme" ".Sy ESP Identifier"
+.It Sy "Partition Scheme" Ta Sy "ESP Identifier"
+.It GPT Ta C12A7328-F81F-11D2-BA4B-00A0C93EC93B
+.It MBR Ta 0xEF
+.El
+.Pp
+The
+.Nm
+boot process proceeds as follows:
+.Bl -enum -offset indent
+.It
+.Nm
+firmware runs at power up and searches for an OS loader in the EFI system
+partition.
+The path to the loader may be set by an EFI environment variable.
+If not set, the default is
+.Pa /EFI/BOOT/BOOTX64.EFI .
+The default
+.Nm
+boot configuration for
+.Dx
+installs
+.Pa boot1.efi
+as
+.Pa /EFI/BOOT/BOOTX64.EFI .
+.It
+.Pa boot1.efi
+looks for
+.Pa /loader.efi
+or
+.Pa /boot/loader.efi
+on the device from which the firmware loaded
+.Pa boot1.efi .
+It tries UFS first, then HAMMER2.
+If neither yields a loader, it tries UFS on all remaining devices
+before trying HAMMER2 on those devices.
+.Pp
+UFS may reside directly on a GPT partition or on partition
+.Sq a
+of a
+.Xr disklabel64 5
+slice.
+HAMMER2 must reside directly on a GPT partition and have an uncompressed
+.Dq BOOT
+PFS.
+Paths on HAMMER2 are relative to the root of that PFS.
+.It
+After finding the loader,
+.Pa boot1.efi
+reads
+.Pa /boot.config
+or, if absent,
+.Pa /boot/config
+from the same file system.
+It passes the contents to
+.Pa loader.efi
+without interpreting them.
+.It
+.Pa loader.efi
+loads and boots the kernel, as described in
+.Xr loader 8 .
+.El
+.Pp
+Alternatively, a firmware boot entry may start
+.Pa loader.efi
+directly on the ESP and pass
+.Va currdev
+to specify the partition containing the boot files.
+See
+.Sx EXAMPLES
+for an example setup, and
+.Xr loader 8
+for the
+.Va currdev
+syntax.
+.Sh FILES
+.Bl -tag -width /boot/loader -compact
+.It Pa /boot/boot1.efi
+First stage
+.Nm
+bootstrap
+.It Pa /boot/loader.efi
+Final stage bootstrap
+.It Pa /boot/kernel/kernel
+default kernel
+.It Pa /boot/kernel.old/kernel
+typical non-default kernel (optional)
+.El
+.Sh EXAMPLES
+.Ss HAMMER2 BOOT PFS Creation
+To create a
+.Dq BOOT
+PFS on an existing HAMMER2 filesystem mounted on
+.Pa / :
+.Pp
+.Dl hammer2 -s / pfs-create BOOT
+.Pp
+The name
+.Dq BOOT
+disables compression by default.
+.Pp
+To create a new HAMMER2 filesystem with the
+.Dq BOOT
+PFS on a GPT partition (e.g.,
+.Pa /dev/da0s1 ) :
+.Pp
+.Dl newfs_hammer2 -L BOOT /dev/da0s1
+.Ss Starting the Loader Directly
+Assume the ESP is mounted on
+.Pa /boot/efi .
+Install the
+.Pa loader.efi
+file and create a firmware boot entry:
+.Bd -literal -offset indent
+mkdir -p /boot/efi/EFI/dragonfly
+cp /boot/loader.efi /boot/efi/EFI/dragonfly/
+efibootmgr -a -c -L DragonFly \\
+    -l /boot/efi/EFI/dragonfly/loader.efi \\
+    -e currdev=guid=50d749bb-8e71-11f1-91b8-05d4c44b3992
+.Ed
+.Pp
+The GUID refers to the GPT partition where the HAMMER2 BOOT PFS resides on.
+The partition GUID can be obtained with command
+.Dq Cm gpt -r show -g Ar disk .
+.Sh SEE ALSO
+.\".Xr boot.config 5 ,
+.Xr efivar 3 ,
+.Xr disklabel64 5 ,
+.Xr msdos 5 ,
+.Xr boot 8 ,
+.Xr efibootmgr 8 ,
+.Xr efidp 8 ,
+.Xr efisetup 8 ,
+.Xr efivar 8 ,
+.Xr loader 8 ,
+.Xr uefisign 8
+.Sh HISTORY
+.Nm
+boot support first appeared in
+.Fx 10.1
+and was brought into
+.Dx 4.5 .
+.Sh AUTHORS
+.An -nosplit
+.Nm
+boot support was developed by
+.An Benno Rice Aq Mt benno@FreeBSD.org ,
+.An \&Ed Maste Aq Mt emaste@FreeBSD.org ,
+and
+.An Nathan Whitehorn Aq Mt nwhitehorn@FreeBSD.org .
+The
+.Fx
+Foundation sponsored portions of the work.
+.Sh CAVEATS
+EFI environment variables are not supported by
+.Xr loader 8
+or the kernel.

@@ -1,0 +1,152 @@
+#
+# This Makefile covers the top part of the MI kernel build instructions
+#
+
+.include "bsd.kern.mk"
+
+# Can be overridden by makeoptions or /etc/make.conf
+KERNEL?=	kernel
+
+# If a different binutils is installed in /usr/local it probably
+# won't recognize LDVER or use the default, creating an incompatibility
+# between buildkernel and nativekernel as well as between buildkernel and
+# manual make's inside /usr/obj/usr/src/sys/KERNEL_CONFIG.
+#
+# /usr/local/bin must be removed from the path.
+#
+RMLDPATH=/usr/local/bin
+PATH:=${PATH:C/${RMLDPATH}//g}
+.export PATH
+
+fubar:
+	echo ${PATH}
+
+# build this target if none is specified on the command line
+.MAIN:	all
+
+# Set the platform and machine architectures
+#
+P=	${MACHINE_PLATFORM}
+M=	${MACHINE_ARCH}
+
+SIZE?=		size
+OBJCOPY?=	objcopy
+
+# don't use -I- so we can use proper source-relative locality for local
+# includes.
+#
+# -I.  - this is to access the opt_*.h and use_*.h header files generated
+#	 in the kernel build directory.
+#
+# -Iinclude
+#	- this is used to access forwarding header files for
+#	  <machine/*.h> that exist in the cpu architecture but do not
+#	  exist in the platform (machine/) architecture.  This allows
+#	  the platform to trivially override the cpu header files.
+#
+INCLUDES= -I. -Iinclude -I$S
+
+# Real kernel builds do not need /usr/include, but vkernel builds do.
+.if ${MACHINE_PLATFORM} == "vkernel64"
+.if exists($S/../include)
+INCLUDES+= -I$S/../include
+.else
+INCLUDES+= -I/usr/include
+.endif
+.endif
+
+# This hack lets us use the Intel ACPICA code without spamming a new
+# include path into 100+ source files.
+.include "$S/conf/acpi.mk"
+INCLUDES+= -I${.OBJDIR} -I$S/${OSACPI_MI_DIR} -I$S/${ACPICA_DIR}/include
+
+# ... and the same for Atheros HAL
+INCLUDES+= -I$S/dev/netif/ath/ath_hal -I$S/contrib/dev/ath/ath_hal
+
+# Same thing for drm includes
+INCLUDES+= -I$S/dev/drm/include
+INCLUDES+= -I$S/dev/drm/include/drm
+INCLUDES+= -I$S/dev/drm/include/uapi
+INCLUDES+= -I$S/dev/drm/amd/include
+
+CFLAGS+=	${DEBUG} ${IDENT}
+CFLAGS+=	${INCLUDES}
+CFLAGS+=	-DHAVE_KERNEL_OPTION_HEADERS -include opt_global.h
+
+# Put configuration-specific CFLAGS last so that they can override the others.
+CFLAGS+=	${CONF_CFLAGS}
+
+# XXX handle this explicitly, fw wrappers use implicit .c.o: rule (LINT64)
+.if defined(FASTER_DEPEND)
+CFLAGS+=	-MD
+.endif
+
+# In case of LTO provide all standard CFLAGS!
+.if ${CFLAGS:M-flto}
+ELDFLAGS+= ${CFLAGS}
+## This one eats a lot of RAM, may be needed to correctly link the kernel.
+## Default "balanced" might create kernel that "Fatal trap 12" on boot!!!
+#. if !${CFLAGS:M-flto-partition=*}
+#ELDFLAGS+= -flto-partition=one -flto-report-wpa
+#. endif
+.endif
+
+# The max-page-size for gnu ld is 0x200000 on x86_64
+# For the gold linker, it is only 0x1000 on both x86_64
+# The penalty for changing the gold default for x86_64 is larger binaries
+# and shared libraries, and forcing them to use more address space than
+# required.  The only application that needs such a large page size is the
+# kernel itself, so leave the gold default alone and treat the kernel
+# page size as an exception.
+ELDFLAGS+= -Wl,-z,max-page-size=0x200000
+
+ELDFLAGS+= -Wl,--hash-style=sysv
+ELDFLAGS+= -Wl,--build-id=sha1
+ELDFLAGS+= -Wl,--export-dynamic
+
+SYSTEM_CFILES=	ioconf.c config.c
+SYSTEM_SFILES=	$S/platform/$P/$M/locore.s
+SYSTEM_OBJS=	locore.o ${OBJS} ioconf.o config.o
+SYSTEM_LDSCRIPT= $S/platform/$P/conf/ldscript.$M
+SYSTEM_DEP=	Makefile ${SYSTEM_OBJS} ${SYSTEM_LDSCRIPT}
+SYSTEM_LD=	@${CC} -nostdlib -ffreestanding ${ELDFLAGS} \
+		    -Wl,-Bdynamic -Wl,-L,$S/conf -Wl,-T,${SYSTEM_LDSCRIPT} \
+		    -Wl,--dynamic-linker,/red/herring ${LDFLAGS} \
+		    -o ${.TARGET} ${SYSTEM_OBJS} vers.o
+SYSTEM_LD_TAIL=	@${SIZE} ${.TARGET}; chmod 755 ${.TARGET}
+
+.if ${MACHINE_PLATFORM} != "vkernel64"
+SYSTEM_OBJS+=	hack.So
+.endif
+
+# Normalize output files to make it absolutely crystal clear to
+# anyone examining the build directory.
+#
+.if defined(DEBUG)
+FULLKERNEL=	${KERNEL}.debug
+.if defined(INSTALLSTRIPPED)
+SELECTEDKERNEL=	${KERNEL}.stripped
+.else
+SELECTEDKERNEL=	${KERNEL}.debug
+.endif
+.else
+FULLKERNEL=	${KERNEL}.nodebug
+SELECTEDKERNEL=	${KERNEL}.stripped
+.endif
+
+MKMODULESENV=	MAKEOBJDIRPREFIX=${.OBJDIR} KERNBUILDDIR=${.OBJDIR}
+.if defined(MODULES_OVERRIDE)
+MKMODULESENV+=	MODULES_OVERRIDE="${MODULES_OVERRIDE}"
+.endif
+.if defined(DEBUG)
+MKMODULESENV+=	DEBUG="${DEBUG}" DEBUG_FLAGS="${DEBUG}"
+.endif
+.if defined(CONF_CFLAGS)
+MKMODULESENV+=	CONF_CFLAGS="${CONF_CFLAGS}"
+.endif
+.if defined(INSTALLSTRIPPED) || defined(INSTALLSTRIPPEDMODULES)
+MKMODULESENV+=	INSTALLSTRIPPEDMODULES=1
+.endif
+MKMODULESENV+=	MACHINE_ARCH=${MACHINE_ARCH} \
+		MACHINE=${MACHINE} \
+		MACHINE_PLATFORM=${MACHINE_PLATFORM}

@@ -1,0 +1,29 @@
+FILE 5.48
+=========
+
+This directory contains a selected set of files from file 5.48
+
+Original source can be downloaded from:
+http://ftp.astron.com/pub/file/
+
+file   = file-5.48.tar.gz
+date   = 7 June 2026
+size   = 2693209
+sha256 = ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283
+
+A list of the omitted files and directories can be found in README.DELETED.
+
+Use "git diff vendor/FILE contrib/file" to see local modifications.
+
+This is used in lib/libmagic and usr.bin/file.  When upgrading, remember
+to update config.h in lib/libmagic/libmagic.
+
+NOTE: Not all current header files are present in older versions of DFly,
+      which may present bootstrapping issues when building from sources.
+      The generated config.h may not be able to be used as-is.  See
+      conditionals around (for example) HAVE_BYTESWAP_H, which themselves
+      may also require <sys/param.h> to be included.
+
+      The current config.h has HAVE_BYTESWAP_H undefined even though it
+      is available for years.  File build fine with swap.c and there were
+      no other special cases so <sys/param.h> has been dropped.

@@ -1,0 +1,28 @@
+TCSH
+====
+
+Original source is availale from:
+https://ftp.astron.com/pub/tcsh/
+
+file   = tcsh-6.24.16.tar.gz
+date   = 9 July 2025
+size   = 958396
+sha256 = 4208cf4630fb64d91d81987f854f9570a5a0e8a001a92827def37d0ed8f37364
+
+A list of files removed is in README.DELETED
+
+Local modifications applied to following files:
+	system/bsd4.4
+	ed.init.c
+	ed.term.c
+	ed.term.h
+	sh.c
+	sh.decls.h
+	sh.err.c
+	sh.init.c
+	sh.set.c
+	tc.alloc.c
+	tc.const.c
+	tc.nls.c
+
+Use "git diff vendor/TCSH contrib/tcsh-6" to see local modifications.

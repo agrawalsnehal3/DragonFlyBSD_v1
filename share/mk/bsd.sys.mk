@@ -1,0 +1,162 @@
+# $FreeBSD: src/share/mk/bsd.sys.mk,v 1.3.2.5 2002/07/03 16:59:14 des Exp $
+#
+# This file contains common settings used for building DragonFly
+# sources.
+
+# Support handling -W flags for both host cc and target cc.
+.if defined(__USE_HOST_CCVER)
+_WCCVER=	${HOST_CCVER}
+.else
+_WCCVER=	${CCVER}
+.endif
+
+CSTD?=	gnu11
+
+.if ${CSTD} == "k&r"
+CFLAGS		+= -traditional
+.elif ${CSTD} == "c89" || ${CSTD} == "c90"
+CFLAGS		+= -std=iso9899:1990
+.elif ${CSTD} == "c94" || ${CSTD} == "c95"
+CFLAGS		+= -std=iso9899:199409
+.elif ${CSTD} == "c99"
+CFLAGS		+= -std=iso9899:1999
+.else
+CFLAGS		+= -std=${CSTD}
+.endif
+
+_gccver=	0
+.if ${_WCCVER:Mgcc*}
+_gccver=	${_WCCVER:S/gcc//}
+.endif
+
+.if !defined(NO_WERROR) && (${_WCCVER} == "gcc80" || ${_WCCVER} == "gcc120")
+WERROR=		-Werror
+.endif
+
+# Explicitly clear _cnowarnflags (should not be used in Makefiles).
+_cnowarnflags=
+
+# Enable various levels of compiler warning checks.  These may be
+# overridden (e.g. if using a non-gcc compiler) by defining NO_WARNS.
+
+.if !defined(NO_WARNS)
+. if defined(WARNS)
+.  if ${WARNS} >= 1
+CFLAGS		+=	${WERROR}
+CFLAGS		+=	-Wmissing-include-dirs -Wsystem-headers
+.  endif
+.  if ${WARNS} >= 2
+CFLAGS		+=	-Wall -Wformat-security -Winit-self
+.  endif
+.  if ${WARNS} >= 3
+CFLAGS		+=	-Wextra -Wstrict-prototypes \
+			-Wmissing-prototypes -Wpointer-arith \
+			-Wold-style-definition
+.  endif
+.  if ${WARNS} >= 4
+CFLAGS		+=	-Wreturn-type -Wcast-qual -Wwrite-strings -Wswitch \
+			-Wshadow -Wcast-align -Wunused-parameter
+.  endif
+.  if ${WARNS} >= 6
+CFLAGS		+=	-Wchar-subscripts -Winline -Wnested-externs \
+			-Wredundant-decls
+.  endif
+.  if ${WARNS} >= 2 && ${WARNS} <= 6
+# Delete -Wpointer-sign from -Wall by default (C only).
+_cnowarnflags	+=	-Wno-pointer-sign
+.  endif
+.  if ${WARNS} >= 2 && ${WARNS} <= 4
+# XXX Delete -Wmaybe-uninitialized by default for now -- the compiler doesn't
+# XXX always get it right.
+.   if ${_WCCVER:Mgcc*}
+_cnowarnflags	+=	-Wno-maybe-uninitialized
+.   else
+_cnowarnflags	+=	-Wno-uninitialized
+.   endif
+.  endif
+# Delete -Wformat-* family that give little benefits, same for stringop.
+.  if ${WARNS} >= 2 && ${WARNS} <= 6 && ${_gccver} >= 80
+_cnowarnflags	+=	-Wno-format-overflow -Wno-format-truncation
+_cnowarnflags	+=	-Wno-stringop-truncation
+.  endif
+.  if ${WARNS} >= 1 && ${WARNS} <= 6 && ${_gccver} >= 80
+_cnowarnflags	+=	-Wno-stringop-overflow
+.  endif
+.  if ${WARNS} >= 1 && ${WARNS} <= 6 && ${_gccver} >= 90
+_cnowarnflags	+=	-Wno-address-of-packed-member
+.  endif
+# Move some warnings enabled by -Wall to WARNS >= 4.
+.  if ${WARNS} >= 2 && ${WARNS} <= 3 && ${_WCCVER:Mgcc*}
+_cnowarnflags	+=	-Wno-unused-but-set-variable
+_cnowarnflags	+=	-Wno-unused-value
+.  endif
+# Move some warnings enabled by -Wextra to WARNS >= 4.
+.  if ${WARNS} == 3
+_cnowarnflags	+=	-Wno-unused-parameter
+_cnowarnflags	+=	-Wno-unused-but-set-parameter
+.   if ${_gccver} >= 80
+_cnowarnflags	+=	-Wno-implicit-fallthrough
+.   endif
+.  endif
+# Disable -Werror selectively for -Os and -Og compilations.  Both -Winline and
+# -Wmaybe-uninitialized are noisy and should be caught by standard -O and -O2.
+# These are still useful diagnostics while investigating compilation issues.
+.  if defined(WORLD_CCOPTLEVEL) && (${WORLD_CCOPTLEVEL:Mg} || ${WORLD_CCOPTLEVEL:Ms})
+.   if ${WARNS} >= 6
+CFLAGS		+=	-Wno-error=inline
+.   endif
+.   if ${WARNS} >= 5 && ${_WCCVER:Mgcc*}
+CFLAGS		+=	-Wno-error=maybe-uninitialized
+.   endif
+.  endif
+. endif # defined(WARNS)
+
+. if defined(FORMAT_AUDIT)
+WFORMAT		=	1
+. endif
+. if defined(WFORMAT) && ${WFORMAT} > 0
+CFLAGS		+=	-Wformat=2
+. endif
+.endif # !defined(NO_WARNS)
+
+.if defined(NO_WCAST_FUNCTION_TYPE) && ${WARNS} >= 3 && ${_gccver} >= 80
+_cnowarnflags	+=	-Wno-cast-function-type
+.endif
+.if defined(NO_WARRAY_BOUNDS)
+_cnowarnflags	+=	-Wno-array-bounds
+.endif
+
+# Add -Wno-foo flags last
+.if !defined(WARNS_AUDIT)
+CFLAGS		+=	${_cnowarnflags}
+.endif
+
+# Allow user-specified additional warning flags
+CFLAGS		+=	${CWARNFLAGS}
+
+# Build world with -fno-common. This will be default with GCC 10.
+.if ${_gccver} < 100
+CFLAGS		+=	-fno-common
+.endif
+
+.if defined(NO_STRICT_OVERFLOW)
+CFLAGS		+=	-fno-strict-overflow
+.endif
+.if defined(NO_STRICT_ALIASING)
+CFLAGS		+=	-fno-strict-aliasing
+.endif
+
+# Tell bmake not to mistake standard targets for things to be searched for
+# or expect to ever be up-to-date
+PHONY_NOTMAIN = afterdepend afterinstall all beforedepend beforeinstall \
+	beforelinking build buildfiles buildincludes \
+	checkdpadd clean cleandepend cleandir cleanobj configure \
+	depend dependall distclean distribute exe extract fetch \
+	html includes install installfiles installincludes lint \
+	obj objlink objs objwarn patch realall realdepend \
+	realinstall regress subdir-all subdir-depend subdir-install \
+	tags whereobj
+
+# if given PROG matches anything in the PHONY list, exclude it.
+.PHONY: ${PHONY_NOTMAIN:N${PROG:U}}
+.NOTMAIN: ${PHONY_NOTMAIN}
